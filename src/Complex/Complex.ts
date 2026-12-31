@@ -20,9 +20,16 @@ export class Complex
   }
 
   static from(complexLike: CanBeCastToComplex): Complex {
-    return typeof complexLike === 'number'
-      ? new Complex(complexLike)
-      : complexLike instanceof Complex
+    if (typeof complexLike === 'number') {
+      return new Complex(complexLike);
+    }
+
+    if (Array.isArray(complexLike)) {
+      const [real, imaginary] = complexLike;
+      return new Complex(real, imaginary);
+    }
+
+    return complexLike instanceof Complex
       ? complexLike.copy
       : new Complex(complexLike.real, complexLike.imaginary);
   }
@@ -35,57 +42,68 @@ export class Complex
     return this._imaginary;
   }
 
-  add(other: Complex | number): Complex {
-    const isComplex = other instanceof Complex;
+  add(other: CanBeCastToComplex): Complex {
+    const value = Complex.from(other);
 
     return new Complex(
-      this.real + (isComplex ? other.real : other),
-      this.imaginary + (isComplex ? other.imaginary : 0)
+      this.real + value.real,
+      this.imaginary + value.imaginary
     );
   }
 
-  subtract(other: Complex | number): Complex {
-    const isComplex = other instanceof Complex;
+  subtract(other: CanBeCastToComplex): Complex {
+    const value = Complex.from(other);
 
     return new Complex(
-      this.real - (isComplex ? other.real : other),
-      this.imaginary - (isComplex ? other.imaginary : 0)
+      this.real - value.real,
+      this.imaginary - value.imaginary
     );
   }
 
-  multiplyBy(other: Complex | number): Complex {
-    if (typeof other === 'number') {
-      return new Complex(this.real * other, this.imaginary * other);
+  multiplyBy(other: CanBeCastToComplex): Complex {
+    const value = Complex.from(other);
+
+    // Scaling by a real: the full formula would yield NaN on infinite parts
+    if (value.imaginary === 0) {
+      return new Complex(this.real * value.real, this.imaginary * value.real);
     }
 
     return new Complex(
-      this.real * other.real - this.imaginary * other.imaginary,
-      this.imaginary * other.real + this.real * other.imaginary
+      this.real * value.real - this.imaginary * value.imaginary,
+      this.imaginary * value.real + this.real * value.imaginary
     );
   }
 
-  divideBy(other: Complex | number): Complex {
-    if (new Complex().equalsTo(other)) {
+  divideBy(other: CanBeCastToComplex): Complex {
+    const value = Complex.from(other);
+
+    if (value.isZero()) {
       return new Complex(Infinity);
     }
+
+    // 1 / real keeps precision where inverse would overflow the squared magnitude
     return this.multiplyBy(
-      typeof other === 'number' ? 1 / other : other.inverse
+      value.imaginary === 0 ? 1 / value.real : value.inverse
     );
   }
 
-  static oppositeOf(complex: Complex) {
-    return new Complex(-complex.real, -complex.imaginary);
+  static oppositeOf(complex: CanBeCastToComplex) {
+    const value = Complex.from(complex);
+
+    return new Complex(-value.real, -value.imaginary);
   }
 
   get opposite(): Complex {
     return Complex.oppositeOf(this);
   }
 
-  static inverseOf(complex: Complex) {
-    const magnitude = complex.squaredMagnitude;
+  static inverseOf(complex: CanBeCastToComplex) {
+    const value = Complex.from(complex);
+    const magnitude = value.squaredMagnitude;
+
     return new Complex(
-      complex.real / magnitude,
-      -complex.imaginary / magnitude
+      value.real / magnitude,
+      -value.imaginary / magnitude
     );
   }
 
@@ -102,11 +120,7 @@ export class Complex
   }
 
   static isZero(complex: CanBeCastToComplex): boolean {
-    return typeof complex === 'number'
-      ? complex === 0
-      : complex instanceof Complex
-      ? complex.isZero()
-      : complex.real === 0 && complex.imaginary === 0;
+    return Complex.from(complex).isZero();
   }
 
   static one() {
@@ -118,11 +132,7 @@ export class Complex
   }
 
   static isOne(complex: CanBeCastToComplex): boolean {
-    return typeof complex === 'number'
-    ? complex === 1
-    : complex instanceof Complex
-    ? complex.isOne()
-    : complex.real === 1 && complex.imaginary === 1;
+    return Complex.from(complex).isOne();
   }
 
   static i(): Complex {
@@ -134,11 +144,7 @@ export class Complex
   }
 
   static isI(complex: CanBeCastToComplex): boolean {
-    return typeof complex === 'number'
-    ? false
-    : complex instanceof Complex
-    ? complex.isI()
-    : complex.real === 0 && complex.imaginary === 1;
+    return Complex.from(complex).isI();
   }
 
   isInfinite(): boolean {
@@ -146,64 +152,71 @@ export class Complex
   }
 
   equalsTo(other: CanBeCastToComplex): boolean {
-    if (typeof other === 'number') {
-      return this.equalsTo(new Complex(other));
-    }
+    const value = Complex.from(other);
 
-    return this.real === other.real && this.imaginary === other.imaginary;
+    return this.real === value.real && this.imaginary === value.imaginary;
   }
 
-  static conjugateOf(complex: Complex): Complex {
-    return new Complex(complex.real, -complex.imaginary);
+  static conjugateOf(complex: CanBeCastToComplex): Complex {
+    const value = Complex.from(complex);
+
+    return new Complex(value.real, -value.imaginary);
   }
 
   get conjugate(): Complex {
     return Complex.conjugateOf(this);
   }
 
-  static squaredMagnitudeOf(complex: Complex): number {
-    return complex.real ** 2 + complex.imaginary ** 2;
+  static squaredMagnitudeOf(complex: CanBeCastToComplex): number {
+    const value = Complex.from(complex);
+
+    return value.real ** 2 + value.imaginary ** 2;
   }
 
   get squaredMagnitude(): number {
     return Complex.squaredMagnitudeOf(this);
   }
 
-  static magnitudeOf(complex: Complex): number {
-    return Math.sqrt(complex.squaredMagnitude);
+  static magnitudeOf(complex: CanBeCastToComplex): number {
+    return Math.sqrt(Complex.from(complex).squaredMagnitude);
   }
 
   get magnitude(): number {
     return Complex.magnitudeOf(this);
   }
 
-  static argumentOf(complex: Complex): number {
-    if (complex.real === 0) {
-      return complex.imaginary > 0
+  static argumentOf(complex: CanBeCastToComplex): number {
+    const value = Complex.from(complex);
+
+    if (value.real === 0) {
+      return value.imaginary > 0
         ? Math.PI / 2
-        : complex.imaginary < 0
+        : value.imaginary < 0
         ? (3 * Math.PI) / 2
         : NaN;
     }
 
-    return Math.atan2(complex.imaginary, complex.real);
+    return Math.atan2(value.imaginary, value.real);
   }
 
   get argument(): number {
     return Complex.argumentOf(this);
   }
 
-  static squared(complex: Complex | number): Complex {
-    return typeof complex === 'number'
-      ? new Complex(complex ** 2)
-      : complex.multiplyBy(complex);
+  static squared(complex: CanBeCastToComplex): Complex {
+    const value = Complex.from(complex);
+
+    return value.imaginary === 0
+      ? new Complex(value.real ** 2)
+      : value.multiplyBy(value);
   }
 
   get squared(): Complex {
     return Complex.squared(this);
   }
 
-  static sqrt({ real, imaginary }: Complex): [Complex, Complex] {
+  static sqrt(complex: CanBeCastToComplex): [Complex, Complex] {
+    const { real, imaginary } = Complex.from(complex);
     const squareRoot = new Complex(
       Math.sqrt((real + Math.sqrt(real ** 2 + imaginary ** 2)) / 2),
       Math.sign(imaginary) *

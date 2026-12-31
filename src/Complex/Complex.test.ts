@@ -1,6 +1,6 @@
 import { describe, expect, test } from '@jest/globals';
 import { Complex } from './Complex';
-import { ComplexLike } from './Complex.auxillary';
+import { ComplexLike, ComplexTuple } from './Complex.auxillary';
 
 describe('Testing Complex Numbers', () => {
   test('Create complex zero and test getters', () => {
@@ -363,4 +363,144 @@ describe('Testing Complex Numbers', () => {
     expect(second.equalsTo(new Complex(-2, -1))).toBe(true);
     expect(first.equalsTo(second.opposite)).toBe(true);
   });
+
+  test('Division of a complex by Infinity', () => {
+    const division = new Complex(6, 3).divideBy(Infinity);
+    expect(division.real).toBe(0);
+    expect(division.imaginary).toBe(0);
+  });
+
+  test('Division of a complex by a huge real does not underflow', () => {
+    const division = new Complex(6, 3).divideBy(1e200);
+    expect(division.real).not.toBe(0);
+    expect(division.imaginary).not.toBe(0);
+  });
+
+  test('Multiplication of a complex by Infinity', () => {
+    const product = new Complex(6, 3).multiplyBy(Infinity);
+    expect(product.real).toBe(Infinity);
+    expect(product.imaginary).toBe(Infinity);
+  });
+
+  test('Multiplication of a complex infinity by a real', () => {
+    const product = new Complex(Infinity).multiplyBy(2);
+    expect(product.real).toBe(Infinity);
+    expect(product.imaginary).toBe(0);
+  });
+
+  test('Squared real Infinity', () => {
+    const squared = Complex.squared(Infinity);
+    expect(squared.real).toBe(Infinity);
+    expect(squared.imaginary).toBe(0);
+  });
+
+  test('Division by zero gives a complex infinity', () => {
+    for (const zero of [0, new Complex(0)]) {
+      const division = new Complex(6, 3).divideBy(zero);
+      expect(division.real).toBe(Infinity);
+      expect(division.imaginary).toBe(0);
+    }
+  });
+
+  test('Negative zero is zero and a real is never i', () => {
+    expect(Complex.isZero(-0)).toBe(true);
+    expect(Complex.isI(1)).toBe(false);
+  });
+
+  test('Complex.from returns a new instance', () => {
+    const complex = new Complex(2, 5);
+    expect(Complex.from(complex)).not.toBe(complex);
+  });
+
+  const expectParts = (complex: Complex, real: number, imaginary: number) => {
+    expect(complex.real).toBeCloseTo(real);
+    expect(complex.imaginary).toBeCloseTo(imaginary);
+  };
+
+  test('Casting a tuple to a complex with Complex.from', () => {
+    const tuple: ComplexTuple = [2, 5];
+    expectParts(Complex.from(tuple), 2, 5);
+  });
+
+  test('Arithmetic with tuples', () => {
+    const complex = new Complex(6, 3);
+    expectParts(complex.add([1, -2]), 7, 1);
+    expectParts(complex.subtract([1, -2]), 5, 5);
+    expectParts(complex.multiplyBy([1, 1]), 3, 9);
+    expectParts(complex.divideBy([1, 1]), 4.5, -1.5);
+    expect(complex.equalsTo([6, 3])).toBe(true);
+  });
+
+  test('Arithmetic with complex like objects', () => {
+    const complex = new Complex(6, 3);
+    const other: ComplexLike = { real: 1, imaginary: 1 };
+    expectParts(complex.add(other), 7, 4);
+    expectParts(complex.subtract(other), 5, 2);
+    expectParts(complex.multiplyBy(other), 3, 9);
+    expectParts(complex.divideBy(other), 4.5, -1.5);
+  });
+
+  test('Static methods with tuples', () => {
+    expectParts(Complex.oppositeOf([3, 4]), -3, -4);
+    expectParts(Complex.inverseOf([4, 2]), 0.2, -0.1);
+    expectParts(Complex.conjugateOf([5, 8]), 5, -8);
+    expectParts(Complex.squared([0, 1]), -1, 0);
+    expect(Complex.squaredMagnitudeOf([3, 4])).toBe(25);
+    expect(Complex.magnitudeOf([3, 4])).toBe(5);
+    expect(Complex.argumentOf([1, 1])).toBeCloseTo(Math.PI / 4);
+    const [first, second] = Complex.sqrt([3, 4]);
+    expectParts(first, 2, 1);
+    expectParts(second, -2, -1);
+    expect(Complex.isZero([0, 0])).toBe(true);
+    expect(Complex.isI([0, 1])).toBe(true);
+  });
+
+  test('Static methods with reals and complex like objects', () => {
+    const complexLike: ComplexLike = { real: 3, imaginary: 4 };
+    expectParts(Complex.oppositeOf(2), -2, 0);
+    expectParts(Complex.inverseOf(2), 0.5, 0);
+    expectParts(Complex.conjugateOf(complexLike), 3, -4);
+    expectParts(Complex.squared(complexLike), -7, 24);
+    expect(Complex.squaredMagnitudeOf(complexLike)).toBe(25);
+    expect(Complex.magnitudeOf(-5)).toBe(5);
+    expect(Complex.argumentOf(1)).toBe(0);
+    expectParts(Complex.sqrt(complexLike)[0], 2, 1);
+    expect(Complex.isZero({ real: 0, imaginary: 0 })).toBe(true);
+    expect(Complex.isI({ real: 0, imaginary: 1 })).toBe(true);
+  });
+
+  test('Complex.isOne with complex like objects and tuples', () => {
+    expect(Complex.isOne({ real: 1, imaginary: 0 })).toBe(true);
+    expect(Complex.isOne({ real: 1, imaginary: 1 })).toBe(false);
+    expect(Complex.isOne([1, 0])).toBe(true);
+    expect(Complex.isOne([1, 1])).toBe(false);
+  });
+
+  test('Division by a zero tuple gives a complex infinity', () => {
+    expectParts(new Complex(6, 3).divideBy([0, 0]), Infinity, 0);
+  });
+
+  test('A tuple with zero imaginary part behaves like a real', () => {
+    const complex = new Complex(Infinity);
+    expect(complex.multiplyBy([2, 0])).toEqual(complex.multiplyBy(2));
+    expect(new Complex(6, 3).divideBy([2, 0])).toEqual(
+      new Complex(6, 3).divideBy(2)
+    );
+  });
 });
+
+// Checked by tsc only, never called
+export function invalidTuplesAreRejected(complex: Complex) {
+  // @ts-expect-error empty tuple
+  Complex.from([]);
+  // @ts-expect-error too short
+  Complex.from([1]);
+  // @ts-expect-error too long
+  Complex.from([1, 2, 3]);
+  // @ts-expect-error empty tuple
+  complex.add([]);
+  // @ts-expect-error too short
+  complex.add([1]);
+  // @ts-expect-error too long
+  complex.add([1, 2, 3]);
+}

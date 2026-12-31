@@ -5,4 +5,6 @@ export type ComplexLike = {
   imaginary: number;
 };
 
-export type CanBeCastToComplex = Complex | number | ComplexLike;
+export type ComplexTuple = [real: number, imaginary: number];
+
+export type CanBeCastToComplex = Complex | number | ComplexLike | ComplexTuple;
